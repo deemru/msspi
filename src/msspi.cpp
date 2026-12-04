@@ -3341,10 +3341,10 @@ static const MSSPI_KeyType * msspi_find_key_type( int key_type )
 static bool msspi_generate_transport_key( HCRYPTPROV hProv, DWORD prov_type, HCRYPTKEY * hKey )
 {
     if( prov_type != PROV_GOST_2012_256 && prov_type != PROV_GOST_2012_512 )
-        return CryptGenKey( hProv, CALG_AES_256, CRYPT_EXPORTABLE, hKey ) != FALSE;
+        return CryptGenKey( hProv, CALG_AES_256, 0, hKey ) != FALSE;
 
     DWORD transport_alg_id = CALG_PRO12_EXPORT;
-    return CryptGenKey( hProv, CALG_G28147, CRYPT_EXPORTABLE, hKey ) &&
+    return CryptGenKey( hProv, CALG_G28147, 0, hKey ) &&
            CryptSetKeyParam( *hKey, KP_ALGID, (BYTE *)&transport_alg_id, 0 );
 }
 
