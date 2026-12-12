@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.11
+
+---
+
 ## 1.0.10
 
 - Fixed [`msspi_set_srtp_profiles()`](MSSPI.md#msspi_set_srtp_profiles) passed the profiles in a wrong buffer type
