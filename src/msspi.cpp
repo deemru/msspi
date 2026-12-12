@@ -1181,15 +1181,16 @@ int msspi_read( MSSPI_HANDLE h, void * buf, int len )
 
                 if( returning > len )
                 {
-                    h->dec_len = returning - len;
-                    if( h->dec_len > (int)h->out_msg_max )
+                    int rest = returning - len;
+                    if( rest > MSSPI_MAX_DATA_SIZE )
                     {
                         h->state |= MSSPI_ERROR;
                         SetLastError( ERROR_BUFFER_OVERFLOW );
                         return 0;
                     }
 
-                    memcpy( h->dec_buf.data(), (BYTE *)Buffers[i].pvBuffer + len, (size_t)h->dec_len );
+                    memcpy( h->dec_buf.data(), (BYTE *)Buffers[i].pvBuffer + len, (size_t)rest );
+                    h->dec_len = rest;
                     returning = len;
                 }
 
@@ -1529,7 +1530,7 @@ static int connected( MSSPI_HANDLE h )
         return 0;
     }
 
-    buffer_ensure_size( h->dec_buf, 0, (size_t)h->out_msg_max );
+    buffer_ensure_size( h->dec_buf, 0, MSSPI_MAX_DATA_SIZE );
     buffer_ensure_size( h->out_buf, 0, (size_t)( h->out_hdr_len + h->out_msg_max + h->out_trl_max ) );
 
     msspi_get_cipherinfo( h, NULL );
