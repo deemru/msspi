@@ -287,7 +287,7 @@ void msspi_logger_func( char level, const char * format, ... )
 #endif
 
 #ifndef SECBUFFER_SRTP_PROTECTION_PROFILES
-#define SECBUFFER_SRTP_PROTECTION_PROFILES 14  // SRTP protection profiles for DTLS-SRTP
+#define SECBUFFER_SRTP_PROTECTION_PROFILES 19
 
 typedef struct _SEC_SRTP_PROTECTION_PROFILES {
   unsigned short ProfilesSize;
@@ -1181,15 +1181,16 @@ int msspi_read( MSSPI_HANDLE h, void * buf, int len )
 
                 if( returning > len )
                 {
-                    h->dec_len = returning - len;
-                    if( h->dec_len > (int)h->out_msg_max )
+                    int rest = returning - len;
+                    if( rest > MSSPI_MAX_DATA_SIZE )
                     {
                         h->state |= MSSPI_ERROR;
                         SetLastError( ERROR_BUFFER_OVERFLOW );
                         return 0;
                     }
 
-                    memcpy( h->dec_buf.data(), (BYTE *)Buffers[i].pvBuffer + len, (size_t)h->dec_len );
+                    memcpy( h->dec_buf.data(), (BYTE *)Buffers[i].pvBuffer + len, (size_t)rest );
+                    h->dec_len = rest;
                     returning = len;
                 }
 
@@ -1529,7 +1530,7 @@ static int connected( MSSPI_HANDLE h )
         return 0;
     }
 
-    buffer_ensure_size( h->dec_buf, 0, (size_t)h->out_msg_max );
+    buffer_ensure_size( h->dec_buf, 0, MSSPI_MAX_DATA_SIZE );
     buffer_ensure_size( h->out_buf, 0, (size_t)( h->out_hdr_len + h->out_msg_max + h->out_trl_max ) );
 
     msspi_get_cipherinfo( h, NULL );
@@ -2307,7 +2308,8 @@ int msspi_get_srtp_profile( MSSPI_HANDLE h, uint16_t * profile )
             return 0;
         }
 
-        h->srtp_profile = srtp_ctx.ProtectionProfile;
+        const BYTE * wire = (const BYTE *)&srtp_ctx.ProtectionProfile;
+        h->srtp_profile = (WORD)( ( wire[0] << 8 ) | wire[1] );
         h->is.srtp = 1;
     }
 
@@ -3340,10 +3342,10 @@ static const MSSPI_KeyType * msspi_find_key_type( int key_type )
 static bool msspi_generate_transport_key( HCRYPTPROV hProv, DWORD prov_type, HCRYPTKEY * hKey )
 {
     if( prov_type != PROV_GOST_2012_256 && prov_type != PROV_GOST_2012_512 )
-        return CryptGenKey( hProv, CALG_AES_256, CRYPT_EXPORTABLE, hKey ) != FALSE;
+        return CryptGenKey( hProv, CALG_AES_256, 0, hKey ) != FALSE;
 
     DWORD transport_alg_id = CALG_PRO12_EXPORT;
-    return CryptGenKey( hProv, CALG_G28147, CRYPT_EXPORTABLE, hKey ) &&
+    return CryptGenKey( hProv, CALG_G28147, 0, hKey ) &&
            CryptSetKeyParam( *hKey, KP_ALGID, (BYTE *)&transport_alg_id, 0 );
 }
 
